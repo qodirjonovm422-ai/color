@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<title>Rangli bloklar o‘yini</title>
+<style>
+  body { font-family: sans-serif; text-align: center; margin:0; padding:0; background:#f0f0f0; }
+  .page { display: none; padding: 20px; min-height: 100vh; box-sizing: border-box; }
+  .active { display: block; }
+  .block-container { display: flex; justify-content: center; gap: 20px; margin-bottom: 20px; flex-wrap: wrap; }
+  .block { width: 100px; height: 100px; display: flex; align-items: center; justify-content: center;
+    color: white; font-weight: bold; font-size: 16px; border-radius: 10px; opacity:0; transform: translateY(-50px);
+    transition: all 0.8s ease; }
+  .block.show { opacity: 1; transform: translateY(0); }
+  #timer { font-size: 24px; margin-bottom: 20px; }
+  #question { font-size: 20px; margin-bottom: 20px; }
+  .buttons-container { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 20px; }
+  .color-btn { width: 100px; height: 40px; border: none; border-radius: 5px; color: white;
+    font-weight: bold; cursor: pointer; font-size: 14px; }
+  #selectedAnswer { font-size: 18px; margin-bottom: 15px; color: #333; }
+  .results { text-align: left; max-width: 500px; margin: 20px auto; font-size: 16px; }
+  .results div { margin-bottom: 8px; }
+</style>
+</head>
+<body>
+
+<div id="page1" class="page active">
+  <h1>Ranglarni eslab qoling!</h1>
+  <div id="timer">10</div>
+  <div class="block-container" id="blocks"></div>
+</div>
+
+<div id="page2" class="page">
+  <h1>Savollar</h1>
+  <div id="question"></div>
+  <div id="selectedAnswer"></div>
+  <div class="buttons-container" id="colorButtons"></div>
+  <p>Ball: <span id="score">0</span></p>
+  <div class="results" id="results"></div>
+</div>
+
+<script>
+const colors = [
+  {name:"red", label:"Qizil"},
+  {name:"yellow", label:"Sariq"},
+  {name:"green", label:"Yashil"},
+  {name:"blue", label:"Ko‘k"},
+  {name:"pink", label:"Pushti"},
+  {name:"purple", label:"Binafsha"},
+  {name:"orange", label:"To‘q Sariq"},
+  {name:"brown", label:"To‘q Qizil"},
+  {name:"white", label:"Oq"},
+  {name:"gray", label:"Kulrang"},
+  {name:"skyblue", label:"Havorang"},
+  {name:"darkblue", label:"To‘q Ko‘k"}
+];
+
+let currentBlocks = [];
+let score = 0;
+let questionsAsked = 0;
+let userAnswers = [];
+
+const page1 = document.getElementById("page1");
+const page2 = document.getElementById("page2");
+const blocksContainer = document.getElementById("blocks");
+const timerEl = document.getElementById("timer");
+const questionEl = document.getElementById("question");
+const colorButtonsContainer = document.getElementById("colorButtons");
+const scoreEl = document.getElementById("score");
+const selectedAnswerEl = document.getElementById("selectedAnswer");
+const resultsEl = document.getElementById("results");
+
+// Helper shuffle
+function shuffle(array){ return array.sort(() => Math.random()-0.5); }
+
+// --- Page 1: show blocks with animation ---
+function showBlocks(){
+  currentBlocks = [];
+  blocksContainer.innerHTML = "";
+  const selectedColors = shuffle(colors).slice(0,5);
+
+  selectedColors.forEach(color => {
+    const fakeColor = shuffle(colors.filter(c=>c.name!==color.name))[0];
+    const block = document.createElement("div");
+    block.classList.add("block");
+    block.style.backgroundColor = color.name;
+    block.textContent = fakeColor.label;
+    blocksContainer.appendChild(block);
+    currentBlocks.push({real: color, text: fakeColor});
+    setTimeout(()=>{ block.classList.add("show"); }, 100);
+  });
+
+  // 10 soniya countdown
+  let timeLeft = 10;
+  timerEl.textContent = timeLeft;
+  const timer = setInterval(()=>{
+    timeLeft--;
+    timerEl.textContent = timeLeft;
+    if(timeLeft<=0){
+      clearInterval(timer);
+      page1.classList.remove("active");
+      page2.classList.add("active");
+      startQuestions();
+    }
+  },1000);
+}
+
+// --- Page 2: questions with buttons ---
+function startQuestions(){
+  questionsAsked = 0;
+  userAnswers = [];
+  scoreEl.textContent = score;
+  resultsEl.innerHTML = "";
+  askQuestion();
+}
+
+function askQuestion(){
+  selectedAnswerEl.textContent = "";
+  if(questionsAsked>=5){
+    showFinalResults();
+    return;
+  }
+
+  const qType = Math.random()<0.5 ? "colorToText" : "textToColor";
+  const qIndex = Math.floor(Math.random()*5);
+  const block = currentBlocks[qIndex];
+
+  let correctAnswer = "";
+  if(qType==="colorToText"){
+    questionEl.textContent = `${block.real.label} blokidagi yozuv nima edi?`;
+    correctAnswer = block.text.label;
+  }else{
+    questionEl.textContent = `${block.text.label} yozuvi qaysi blokda edi? (rangni tanlang)`;
+    correctAnswer = block.real.label;
+  }
+
+  colorButtonsContainer.innerHTML = "";
+  colors.forEach(c=>{
+    const btn = document.createElement("button");
+    btn.classList.add("color-btn");
+    btn.style.backgroundColor = c.name;
+    btn.textContent = c.label;
+    btn.onclick = ()=>{
+      userAnswers.push({question: questionEl.textContent, selected: c.label, correct: correctAnswer});
+      selectedAnswerEl.textContent = `Siz buni tanladingiz: ${c.label}`;
+      if(c.label===correctAnswer) score++; else score--;
+      scoreEl.textContent = score;
+      questionsAsked++;
+      setTimeout(askQuestion, 800);
+    }
+    colorButtonsContainer.appendChild(btn);
+  });
+}
+
+function showFinalResults(){
+  questionEl.textContent = "O‘yin tugadi!";
+  colorButtonsContainer.innerHTML = "";
+  selectedAnswerEl.textContent = `Yakuni natija: Ball = ${score}`;
+  resultsEl.innerHTML = "";
+  userAnswers.forEach((ua,i)=>{
+    const div = document.createElement("div");
+    div.textContent = `Savol ${i+1}: ${ua.question} | Siz tanladingiz: ${ua.selected} | To‘g‘ri javob: ${ua.correct}`;
+    resultsEl.appendChild(div);
+  });
+}
+
+// Start the game
+showBlocks();
+</script>
+
+</body>
+</html>
